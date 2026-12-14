@@ -306,6 +306,18 @@ The Render service starts with a **new, empty database**; the ignored local `ins
 not uploaded to GitHub. If you need existing student records, back up and transfer them securely
 before switching users to the hosted service.
 
+**Option D: Vercel**
+
+The Vercel Python entrypoint is declared in `pyproject.toml` as `run:app`. Import this GitHub
+repository into Vercel and deploy it with the Python runtime; keep the project root at the repository
+root. Set `SECRET_KEY` and `SESSION_COOKIE_SECURE=1` in the Vercel project environment.
+
+**Important:** this app stores attendance, accounts, and uploaded files in SQLite and local folders.
+Vercel Functions have ephemeral filesystems, so local database changes and uploads are not durable
+across deployments/instances. Do not use this deployment for real student records until the app has
+been migrated to durable external database and file storage. A Vercel deployment without that
+migration is suitable only for a disposable demo.
+
 **Backups** (the database holds student and guardian phone numbers - protect the copies):
 
 ```bash
