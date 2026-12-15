@@ -4,10 +4,15 @@ Nothing secret lives in the source tree. See `.env.example` for the variables.
 """
 import os
 import secrets
+import tempfile
 from datetime import timedelta
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+VERCEL = os.environ.get("VERCEL") == "1"
+INSTANCE_DATA_DIR = (
+    Path(tempfile.gettempdir()) / "learn-aura" if VERCEL else BASE_DIR / "instance"
+)
 
 
 class Config:
@@ -17,7 +22,9 @@ class Config:
     # multi-worker deployments, so set it explicitly in production.
     SECRET_KEY = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
     SECRET_KEY_FROM_ENV = bool(os.environ.get("SECRET_KEY"))
-    DATABASE = os.environ.get("DATABASE_PATH", str(BASE_DIR / "instance" / "attendance.sqlite3"))
+    INSTANCE_DATA_DIR = INSTANCE_DATA_DIR
+    VERCEL = VERCEL
+    DATABASE = os.environ.get("DATABASE_PATH", str(INSTANCE_DATA_DIR / "attendance.sqlite3"))
 
     # --- Session cookie hardening -------------------------------------------
     SESSION_COOKIE_HTTPONLY = True

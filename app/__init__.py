@@ -40,7 +40,9 @@ def create_app(test_config: dict | None = None) -> Flask:
         app.config.update(test_config)
 
     if not app.config["SECRET_KEY_FROM_ENV"] and not app.config.get("TESTING"):
-        app.config["SECRET_KEY"] = _persistent_session_secret(app.instance_path)
+        app.config["SECRET_KEY"] = _persistent_session_secret(
+            str(app.config["INSTANCE_DATA_DIR"])
+        )
 
     # Python's default level (WARNING) would silently drop the console provider's
     # "message sent" lines. Child loggers (app.notifications...) inherit this level.
