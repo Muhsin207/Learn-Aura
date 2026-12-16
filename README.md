@@ -310,8 +310,13 @@ before switching users to the hosted service.
 
 The Vercel Python entrypoint is declared in `pyproject.toml` as `run:app`. Import this GitHub
 repository into Vercel and deploy it with the Python runtime; keep the project root at the repository
-root. Set `SECRET_KEY` and `SESSION_COOKIE_SECURE=1` in the Vercel project environment.
-When `DATABASE_PATH` is unset, the app places SQLite data and its fallback session key in `/tmp`.
+root. In the Vercel project settings, add `SECRET_KEY` with a long random value (for example,
+generate one with `python -c "import secrets; print(secrets.token_hex(32))"`), and set
+`SESSION_COOKIE_SECURE=1`. Apply the variables to the environment(s) where you deploy, then
+redeploy. Keep the same `SECRET_KEY` across requests and deployments; changing it invalidates
+existing sessions. The app now refuses to start on Vercel without this key rather than producing
+CSRF token errors on form submissions. When `DATABASE_PATH` is unset, the app places SQLite data in
+`/tmp`.
 
 **Important:** this app stores attendance, accounts, and uploaded files in SQLite and local folders.
 Vercel Functions have ephemeral filesystems, so local database changes and uploads are not durable

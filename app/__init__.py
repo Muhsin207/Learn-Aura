@@ -39,6 +39,12 @@ def create_app(test_config: dict | None = None) -> Flask:
     if test_config:
         app.config.update(test_config)
 
+    if (app.config.get("VERCEL") and not app.config.get("SECRET_KEY_FROM_ENV")
+            and not app.config.get("TESTING")):
+        raise RuntimeError(
+            "SECRET_KEY must be set in the Vercel project environment variables."
+        )
+
     if not app.config["SECRET_KEY_FROM_ENV"] and not app.config.get("TESTING"):
         app.config["SECRET_KEY"] = _persistent_session_secret(
             str(app.config["INSTANCE_DATA_DIR"])

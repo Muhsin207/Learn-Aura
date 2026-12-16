@@ -118,6 +118,12 @@ class UtilsTests(unittest.TestCase):
             self.assertIsNone(safe_next_url(bad), bad)
 
 
+class ConfigurationTests(unittest.TestCase):
+    def test_vercel_requires_a_configured_secret_key(self):
+        with self.assertRaisesRegex(RuntimeError, "SECRET_KEY must be set"):
+            create_app({"VERCEL": True, "SECRET_KEY_FROM_ENV": False})
+
+
 class AuthTests(BaseCase):
     def test_login_required(self):
         response = self.client.get("/attendance/")
