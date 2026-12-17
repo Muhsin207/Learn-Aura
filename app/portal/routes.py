@@ -6,7 +6,7 @@ import sqlite3
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
 
-from flask import abort, current_app, flash, g, jsonify, redirect, render_template, request, send_file, session, url_for
+from flask import abort, current_app, flash, g, jsonify, make_response, redirect, render_template, request, send_file, session, url_for
 from werkzeug.security import check_password_hash
 
 from ..captcha import issue_challenge, verify_challenge
@@ -761,15 +761,87 @@ def _invite_configuration_error():
         return "Set WHATSAPP_PROVIDER=cloud_api before sending portal invitations."
     if not current_app.config["WHATSAPP_PORTAL_INVITE_TEMPLATE_NAME"]:
         return "Configure an approved WhatsApp portal-invitation template."
+    error = _invite_url_configuration_error()
+    if error:
+        return error
+    if current_app.extensions["whatsapp_provider"].name != "cloud_api":
+        return "The WhatsApp Cloud API provider is not active."
+    return None
+
+
+def _invite_url_configuration_error():
     parsed = urlparse(current_app.config["PORTAL_BASE_URL"])
     if (parsed.scheme != "https" or not parsed.netloc or parsed.username or parsed.password
             or parsed.query or parsed.fragment):
         return "Set PORTAL_BASE_URL to the public HTTPS address of this app."
     if not 1 <= current_app.config["PORTAL_INVITE_HOURS"] <= 168:
         return "PORTAL_INVITE_HOURS must be between 1 and 168."
-    if current_app.extensions["whatsapp_provider"].name != "cloud_api":
-        return "The WhatsApp Cloud API provider is not active."
     return None
+
+
+@bp.route("/manage/<int:student_id>/setup-link", methods=("POST",))
+@permission_required("portal.manage")
+def create_setup_link(student_id):
+    account_type = request.form.get("account_type", "")
+    if account_type not in _INVITE_TYPES:
+        abort(400)
+    error = _invite_url_configuration_error()
+    if error:
+        flash(error, "error")
+        return redirect(url_for("portal.manage"))
+
+    db = get_db()
+    student = db.execute(
+        "SELECT id, name, guardian_phone FROM students WHERE id = ? AND is_active = 1",
+        (student_id,),
+    ).fetchone()
+    if student is None:
+        abort(404)
+    phone = student["guardian_phone"]
+    if not is_valid_e164(phone):
+        flash("A valid guardian phone number is required before creating an account link.", "error")
+        return redirect(url_for("portal.manage"))
+
+    token = secrets.token_urlsafe(32)
+    now = datetime.now(timezone.utc)
+    created_at = utcnow()
+    expires_at = (now + timedelta(hours=current_app.config["PORTAL_INVITE_HOURS"])).isoformat(
+        timespec="seconds")
+    token_hash = hashlib.sha256(token.encode("ascii")).hexdigest()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute(
+            """UPDATE portal_invites SET used_at = ?
+               WHERE student_id = ? AND account_type = ? AND used_at IS NULL""",
+            (created_at, student_id, account_type),
+        )
+        db.execute(
+            """INSERT INTO portal_invites
+               (student_id, account_type, token_hash, phone, created_by, created_at, expires_at, sent_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (student_id, account_type, token_hash, phone, g.user["id"], created_at,
+             expires_at, created_at),
+        )
+        db.commit()
+    except sqlite3.IntegrityError:
+        db.rollback()
+        raise
+
+    invite_url = (
+        f"{current_app.config['PORTAL_BASE_URL']}"
+        f"{url_for('portal.accept_invite', token=token)}"
+    )
+    response = make_response(render_template(
+        "portal/manual_invite.html",
+        account_type=account_type,
+        invite_url=invite_url,
+        student=student,
+        expires_at=expires_at,
+    ))
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    return response
 
 
 @bp.route("/manage/<int:student_id>/invite", methods=("POST",))

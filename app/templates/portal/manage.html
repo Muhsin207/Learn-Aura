@@ -2,8 +2,8 @@
 {% block title %}Portal access{% endblock %}
 {% block content %}
 <h1>Student and parent portal access</h1>
-<p class="muted">Each one-time invitation is sent to the student's guardian WhatsApp number.
-  Students and parents receive separate accounts linked to the same student.</p>
+<p class="muted">Students and parents receive separate accounts linked to the same student.
+  You can send an invitation by WhatsApp or create a private setup link to share yourself.</p>
 <p class="portal-signin-links">
   <a href="{{ url_for('portal.student_login') }}">Student portal sign-in link</a>
   <span aria-hidden="true">·</span>
@@ -23,9 +23,17 @@
           {{ csrf_field() }}<input type="hidden" name="account_type" value="student">
           <button class="link" type="submit">Invite student</button>
         </form>
+        <form method="post" action="{{ url_for('portal.create_setup_link', student_id=student['id']) }}" class="inline">
+          {{ csrf_field() }}<input type="hidden" name="account_type" value="student">
+          <button class="link" type="submit">Create student setup link</button>
+        </form>
         <form method="post" action="{{ url_for('portal.send_invite', student_id=student['id']) }}" class="inline">
           {{ csrf_field() }}<input type="hidden" name="account_type" value="parent">
           <button class="link" type="submit">Invite parent</button>
+        </form>
+        <form method="post" action="{{ url_for('portal.create_setup_link', student_id=student['id']) }}" class="inline">
+          {{ csrf_field() }}<input type="hidden" name="account_type" value="parent">
+          <button class="link" type="submit">Create parent setup link</button>
         </form>
       </td>
     </tr>

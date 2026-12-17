@@ -161,6 +161,12 @@ whose body has one variable (`{{1}}`) for the setup URL, and set `PORTAL_BASE_UR
 HTTPS address. Invite sending is disabled for the console provider. Both student and parent setup
 links are sent to the guardian number.
 
+When WhatsApp is unavailable, staff with portal-management permission can create a private,
+single-use setup link from the **Portal access** page and share it directly with the intended user.
+The link uses the same expiry and password-creation flow as a WhatsApp invitation and is shown only
+to the signed-in staff member. Anyone who obtains the link can claim the account, so share it
+privately. `PORTAL_BASE_URL` must still be set to the app's public HTTPS address.
+
 ## Password recovery, profiles, and student voice
 
 Password recovery matches the username and registered phone before sending a six-digit OTP to

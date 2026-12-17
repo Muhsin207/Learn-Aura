@@ -744,6 +744,49 @@ class AcademicPortalTests(unittest.TestCase):
             ).fetchone()
         self.assertEqual((row["account_type"], row["student_id"]), ("parent", 1))
 
+    def test_manual_setup_links_activate_student_and_parent_without_sending_messages(self):
+        self.login_staff("admin")
+
+        for account_type, username in (
+            ("student", "asha.student"),
+            ("parent", "asha.parent"),
+        ):
+            response = self.post(
+                "/portal/manage/1/setup-link",
+                {"account_type": account_type},
+                token_path="/portal/manage",
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.headers["Cache-Control"], "no-store")
+            self.assertEqual(response.headers["Referrer-Policy"], "no-referrer")
+            match = re.search(r"https://school\.example/portal/accept/([A-Za-z0-9_-]{43})",
+                              response.get_data(as_text=True))
+            self.assertIsNotNone(match)
+            invite_path = f"/portal/accept/{match.group(1)}"
+            portal_client = self.app.test_client()
+            self.assertEqual(portal_client.get(invite_path).status_code, 200)
+
+            accepted = self.post(
+                invite_path,
+                {"username": username, "password": "portalpass123",
+                 "confirm_password": "portalpass123"},
+                client=portal_client,
+                token_path=invite_path,
+            )
+            self.assertEqual(accepted.status_code, 302)
+            self.assertEqual(portal_client.get(invite_path).status_code, 404)
+
+        self.assertEqual(self.provider.sent, [])
+        with self.app.app_context():
+            rows = get_db().execute(
+                """SELECT account_type, student_id FROM portal_accounts
+                   WHERE username IN ('asha.student', 'asha.parent') ORDER BY account_type"""
+            ).fetchall()
+        self.assertEqual(
+            [(row["account_type"], row["student_id"]) for row in rows],
+            [("parent", 1), ("student", 1)],
+        )
+
     def test_invites_are_not_logged_or_sent_by_console_provider(self):
         self.login_staff("admin")
         response = self.post(

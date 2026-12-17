@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ account_type|title }} setup link{% endblock %}
+{% block content %}
+<h1>{{ account_type|title }} setup link</h1>
+<p class="muted">This one-time link sets up the {{ account_type }} account for {{ student['name'] }}.
+  Share it privately with the intended user. Anyone with the link can claim this account.</p>
+<p>This link expires at {{ expires_at }} UTC and can only be used once.</p>
+<label for="portal-setup-url">Private setup link</label>
+<input id="portal-setup-url" type="url" value="{{ invite_url }}" readonly>
+<p><a href="{{ invite_url }}">Open setup page</a></p>
+<p><a href="{{ url_for('portal.manage') }}">Back to portal access</a></p>
+{% endblock %}
